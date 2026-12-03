@@ -45,16 +45,20 @@ public final class NaoMining {
                 }
             }
         }
-        if(n.miningTier==0||count(n,WOOD)<2)return NaoWorkPatch.harvest(w,origin,n);
+        if(n.miningTier==0||count(n,WOOD)<2){
+            boolean collected=NaoWorkPatch.harvest(w,origin,n);
+            
+            return collected;
+        }
         String wanted=n.miningTier==1?STONE:n.miningTier==2?RAW:GEM;
-        for(int dx=-3;dx<=3;dx++)for(int dz=-3;dz<=3;dz++)for(int dy=0;dy<=2;dy++){
+        for(String target:new String[]{wanted,STONE})for(int dx=-3;dx<=3;dx++)for(int dz=-3;dz<=3;dz++)for(int dy=0;dy<=2;dy++){
             BlockPos p=center.add(dx,dy,dz);
             if(!w.isChunkLoaded(p)||Vec3d.ofCenter(p).squaredDistanceTo(origin)>16)continue;
             var state=w.getBlockState(p);
             String drop=state.isOf(Blocks.STONE)?STONE:
                 state.isOf(Blocks.IRON_ORE)||state.isOf(Blocks.DEEPSLATE_IRON_ORE)?RAW:
                 state.isOf(Blocks.DIAMOND_ORE)||state.isOf(Blocks.DEEPSLATE_DIAMOND_ORE)?GEM:null;
-            if(drop==null||(!drop.equals(wanted)&&!drop.equals(STONE)))continue;
+            if(drop==null||!drop.equals(target))continue;
             if(!w.isAir(p.north())&&!w.isAir(p.south())&&!w.isAir(p.east())&&!w.isAir(p.west())&&!w.isAir(p.up()))continue;
             if(n.inventory.values().stream().mapToInt(Integer::intValue).sum()>=64)return false;
             if(!w.setBlockState(p,Blocks.AIR.getDefaultState(),3))continue;
