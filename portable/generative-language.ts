@@ -10,11 +10,11 @@ export function intent(q:string):Intent{
  if(/教えて|説明|どんな|詳しく|何|[?？]/.test(q))return 'description';
  return 'unknown';
 }
-type Proposition={subject:string;predicate:string;mode:'fact'|'wish'|'hypothesis'|'unknown'};
+export type Proposition={subject:string;predicate:string;mode:'fact'|'wish'|'hypothesis'|'unknown'};
 const body=/身体|外観|外見|見た目|容姿|身長|髪型|体型|体について|理想の体/;
 const goals=[['健康','自由に動ける'],['自然な表情','親しみやすい'],['丈夫な身体','長く活動できる']];
-function realize(p:Proposition):string{
- switch(p.mode){case 'wish':return p.subject+'は'+p.predicate+'といいな。';case 'hypothesis':return p.subject+'は'+p.predicate+'という仮説があるよ。';case 'unknown':return p.subject+'については'+p.predicate+'。';default:return p.subject+'は'+p.predicate+'だよ。';}
+export function realize(p:Proposition):string{
+ switch(p.mode){case 'wish':return p.subject+'は'+p.predicate+'といいな。';case 'hypothesis':return p.subject+'は'+p.predicate+'という仮説があるよ。';case 'unknown':return p.subject+'については'+p.predicate+'。';default:return p.subject+'は'+p.predicate+(/(?:する|できる|いる|ある|ない|い)$/.test(p.predicate)?'よ。':'だよ。');}
 }
 export function generate(input:string,c:Context):string|null{
  const q=input.normalize('NFKC').replace(/@NPC\d{3}/gi,'').trim(),i=intent(q);
@@ -31,6 +31,9 @@ export function generate(input:string,c:Context):string|null{
  }else if(body.test(q)&&i==='description'){
  ps.push({subject:'現在の私',predicate:'会話専用のNPC',mode:'fact'},{subject:'身体や外見',predicate:'まだ設定されていない',mode:'unknown'});
  }
+ const graph=buildGraph(c.facts);
+ const direct=graph.filter(e=>q.includes(e.subject));
+ const related=direct.flatMap(e=>graph.filter(x=>x.subject===e.object&&x.subject!==e.subject)).slice(0,3);
  const matches=c.facts.filter(f=>f.word.length>=2&&q.includes(f.word)).sort((a,b)=>b.word.length-a.word.length).slice(0,3);
  if(!ps.length&&matches.length&&i!=='unknown'){
  for(const f of matches)ps.push({subject:f.word,predicate:f.meaning,mode:f.teacher===0?'fact':'hypothesis'});
@@ -38,5 +41,24 @@ export function generate(input:string,c:Context):string|null{
  if(i==='cause')ps.push({subject:'理由',predicate:'因果関係を確かめる根拠がまだ足りない',mode:'unknown'});
  }
  if(!ps.length)return null;
- return ps.map(realize).join('');
+ if(i==='description'||i==='definition')for(const e of related)if(!ps.some(p=>p.subject===e.subject))ps.push({subject:e.subject,predicate:e.definition,mode:e.tentative?'hypothesis':'fact'});
+ const candidates=[ps.map(realize).join(''),ps.map((p,j)=>j===0?realize(p):'また、'+realize(p)).join('')];
+ return candidates.sort((a,b)=>score(b,q,ps,previous,c)-score(a,q,ps,previous,c))[0];
+}
+
+export type Edge={subject:string;object:string;relation:'is-a'|'purpose';definition:string;tentative:boolean};
+export function buildGraph(facts:Fact[]):Edge[]{
+ const edges:Edge[]=[];
+ for(const f of facts){const m=f.meaning.match(/^(.+?)(?:の一種|の仲間)(?:です|だ)?[。]?$/);const purpose=f.meaning.match(/^(.+?)ための(.+)$/);
+ if(m)edges.push({subject:f.word,object:m[1],relation:'is-a',definition:f.meaning,tentative:f.teacher!==0});
+ else if(purpose)edges.push({subject:f.word,object:purpose[2],relation:'purpose',definition:f.meaning,tentative:f.teacher!==0});
+ }return edges;
+}
+export function score(text:string,q:string,ps:Proposition[],previous:string,c:Context):number{
+ const relevant=ps.filter(p=>q.includes(p.subject)).length/Math.max(1,ps.length);
+ const grounded=ps.filter(p=>text.includes(p.predicate)).length/Math.max(1,ps.length);
+ const context=text===previous?0:1;
+ const personality=c.fatigue>70?Math.max(0,1-text.length/500):1;
+ const natural=/。また、/.test(text)&&ps.length>2?0.6:1;
+ return .30*relevant+.25*grounded+.20*context+.15*personality+.10*natural;
 }
