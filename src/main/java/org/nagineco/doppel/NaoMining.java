@@ -19,13 +19,7 @@ public final class NaoMining {
     private static boolean spend(NaoLifeStore.Nao n,String k,int c){if(count(n,k)<c)return false;take(n,k,c);return true;}
     public static boolean step(ServerWorld w,Vec3d origin,NaoLifeStore.Nao n){
         if(n.energy<20||n.constructionActive)return false;
-        if(n.inventory==null)n.inventory=new java.util.HashMap<>();
-        if(n.miningTier==0&&spend(n,WOOD,3)){n.miningTier=1;return done(n,"CRAFT wooden pickaxe");}
-        if(n.miningTier==1&&spend(n,STONE,3)){n.miningTier=2;return done(n,"CRAFT stone pickaxe");}
-        if(n.miningTier>=2&&count(n,RAW)>0&&count(n,WOOD)>0){
-            take(n,RAW,1);take(n,WOOD,1);n.inventory.merge(IRON,1,Integer::sum);return done(n,"SMELT iron");
-        }
-        if(n.miningTier==2&&spend(n,IRON,3)){n.miningTier=3;return done(n,"CRAFT iron pickaxe");}
+        if(prepare(n))return true;
         BlockPos center=BlockPos.ofFloored(origin);
         // Deposit only surplus; keep materials required for individual progression.
         for(int dx=-3;dx<=3;dx++)for(int dz=-3;dz<=3;dz++)for(int dy=-1;dy<=1;dy++){
@@ -64,6 +58,17 @@ public final class NaoMining {
             if(!w.setBlockState(p,Blocks.AIR.getDefaultState(),3))continue;
             n.inventory.merge(drop,1,Integer::sum);n.collection++;return done(n,"MINE "+drop);
         }
+        return false;
+    }
+    static boolean prepare(NaoLifeStore.Nao n){
+        if(n.energy<20||n.constructionActive)return false;
+        if(n.inventory==null)n.inventory=new java.util.HashMap<>();
+        if(n.miningTier==0&&spend(n,WOOD,3)){n.miningTier=1;return done(n,"CRAFT wooden pickaxe");}
+        if(n.miningTier==1&&spend(n,STONE,3)){n.miningTier=2;return done(n,"CRAFT stone pickaxe");}
+        if(n.miningTier>=2&&count(n,RAW)>0&&count(n,WOOD)>0){
+            take(n,RAW,1);take(n,WOOD,1);n.inventory.merge(IRON,1,Integer::sum);return done(n,"SMELT iron");
+        }
+        if(n.miningTier==2&&spend(n,IRON,3)){n.miningTier=3;return done(n,"CRAFT iron pickaxe");}
         return false;
     }
     private static boolean done(NaoLifeStore.Nao n,String outcome){n.energy=Math.max(0,n.energy-2);n.lastAction="MINING";n.lastOutcome=outcome;return true;}
