@@ -43,3 +43,7 @@ export async function archiveExpired(s:MemoryState,persist:(name:string,zip:Uint
  await persist('memory-'+ids[0]+'-'+ids[ids.length-1]+'.zip',zip);
  retireEpisodes(s,ids);return old.length;
 }
+
+export function storeArchive(namespace:string,name:string,zip:Uint8Array):Promise<void>{
+ return new Promise((resolve,reject)=>{const req=indexedDB.open('dnms-memory-archives',1);req.onupgradeneeded=()=>req.result.createObjectStore('archives');req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result;const tx=db.transaction('archives','readwrite');tx.oncomplete=()=>{db.close();resolve();};tx.onabort=()=>{db.close();reject(tx.error);};tx.objectStore('archives').put(zip,namespace+'/'+name);};});
+}
