@@ -1702,7 +1702,10 @@ public class DoppelgangerMod implements ModInitializer {
         );
         ServerTickEvents.END_SERVER_TICK.register(DoppelgangerMod::tick);
         ServerTickEvents.END_SERVER_TICK.register(DoppelgangerMod::tryAutomaticResume);
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> NaoDiagnosticLog.open(FabricLoader.getInstance().getGameDir()));
+        ServerTickEvents.END_SERVER_TICK.register(server -> { if (server.getTicks() % 200 == 0) NaoDiagnosticLog.flush(); });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            NaoDiagnosticLog.close();
             if (recording) {
                 try {
                     ServerPlayerEntity p = owner == null ? null : server.getPlayerManager().getPlayer(owner);
@@ -1893,6 +1896,8 @@ public class DoppelgangerMod implements ModInitializer {
                     boolean harvested = skillReady && (nao.constructionActive
                         ? NaoWorkPatch.harvest(world, previous, nao)
                         : NaoMining.step(world, previous, nao));
+                    NaoDiagnosticLog.record(nao,time,day,loopTick,previous,harvested ? "COLLECT_SUCCESS" : "COLLECT_FAILED",
+                        harvested ? nao.lastOutcome : !skillReady ? "SKILL_GATE" : "NO_RESOURCE_OR_CAPACITY_OR_BLOCK_UPDATE");
                     life.observeAction(i, NaoActionLearning.Action.COLLECT, harvested);
                     if (harvested && physicalSkills != null && i < physicalSkills.count()) {
                         physicalSkills.configure(physicalSkillMode, 1);
@@ -1930,6 +1935,8 @@ public class DoppelgangerMod implements ModInitializer {
                     boolean skillReady = org.nagineco.doppel.core.PhysicalBuildPerformance
                         .canBuild(buildSkill, i, buildAttempt);
                     boolean built = skillReady && NaoWorkPatch.build(world, previous, nao);
+                    NaoDiagnosticLog.record(nao,time,day,loopTick,previous,built ? "BUILD_SUCCESS" : "BUILD_FAILED",
+                        built ? nao.lastOutcome : !skillReady ? "SKILL_GATE" : "BUILD_PRECONDITION_OR_BLOCK_UPDATE");
                     life.observeAction(i, NaoActionLearning.Action.BUILD, built);
                     if (built) {
                         if (physicalSkills != null && i < physicalSkills.count()) {
@@ -1996,6 +2003,8 @@ public class DoppelgangerMod implements ModInitializer {
                                     x + 0.5, previous.y, z + 0.5,
                                     worldAnchor.x, worldAnchor.y, worldAnchor.z);
                         }, 16);
+                    NaoDiagnosticLog.record(nao,time,day,loopTick,previous,route.isEmpty() ? "PATH_FAILED" : "PATH_FOUND",
+                        "phase="+nao.constructionPhase+" target="+goalCell.x()+","+floorY+","+goalCell.z()+" steps="+route.size());
                     if (!route.isEmpty()) {
                         var nextCell = route.get(0);
                         routeWaypoints[i] = new RouteWaypoint(nao.constructionPhase,
@@ -2057,6 +2066,12 @@ public class DoppelgangerMod implements ModInitializer {
                         ? Math.min(100, nao.blockedSteps + 1) : 0;
                     nao.lastAction = move.name();
                     nao.lastOutcome = moved ? "MOVED" : "WAITED_OR_BLOCKED";
+                    if (!moved && move != HabitBrain.Move.STAY) {
+                        String reason = !withinAnchor ? "ANCHOR_LIMIT" : !world.isAir(BlockPos.ofFloored(proposed)) ? "COLLISION" : "DANGER_OR_NO_DISPLACEMENT";
+                        NaoDiagnosticLog.record(nao,time,day,loopTick,previous,"MOVE_BLOCKED",reason+" proposed="+proposed);
+                    } else if (loopTick % 200 == 0) {
+                        NaoDiagnosticLog.record(nao,time,day,loopTick,pos,"STATUS",nao.lastOutcome);
+                    }
                 }
             } else {
                 pos = memories == null ? brains.get(i).step(previous, loopTick)
