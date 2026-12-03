@@ -16,6 +16,8 @@ import java.util.Deque;
 import java.util.logging.Logger;
 import java.io.IOException;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
+import org.nagineco.doppel.core.NpcChatPolicy;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.entity.EntityType;
@@ -1700,6 +1702,8 @@ public class DoppelgangerMod implements ModInitializer {
                 .then(literal("stop").executes(c -> stop(c.getSource())))
             )
         );
+        ServerMessageEvents.CHAT_MESSAGE.register((message, sender, parameters) ->
+            receiveNpcChat(sender, message.getContent().getString()));
         ServerTickEvents.END_SERVER_TICK.register(DoppelgangerMod::tick);
         ServerTickEvents.END_SERVER_TICK.register(DoppelgangerMod::tryAutomaticResume);
         ServerLifecycleEvents.SERVER_STARTED.register(server -> NaoDiagnosticLog.open(FabricLoader.getInstance().getGameDir()));
@@ -1714,6 +1718,58 @@ public class DoppelgangerMod implements ModInitializer {
                 } catch (IOException ex) { LOG.warning("Final DNMS checkpoint failed: " + ex.getMessage()); }
             }
         });
+    }
+
+    private static void receiveNpcChat(ServerPlayerEntity sender, String text) {
+        if (!recording || life == null || sender.getServerWorld() != world) return;
+        var matcher = java.util.regex.Pattern.compile("@NPC(\\d{3})(?!\\d)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(text);
+        var slots = new java.util.LinkedHashSet<Integer>();
+        while (matcher.find()) slots.add(Integer.parseInt(matcher.group(1)));
+        boolean authorized = sender.getUuid().equals(owner);
+        if (text.contains("プレイヤー命令") && !authorized) {
+            sender.sendMessage(Text.literal("優先命令はDNMS所有者のみ使用できます。"), false); return;
+        }
+        for (int slot : slots) {
+            if (slot < 1 || slot > life.count() || slot > ghosts.size() || ghosts.get(slot-1).isRemoved()) continue;
+            var n = life.get(slot-1);
+            var decision = NpcChatPolicy.decide(n.emotion,text,n.goal.name(),n.inventory,Map.of());
+            String reply = decision.reply();
+            if (decision.call() != NpcChatPolicy.Call.NONE) {
+                if (controlSession.selection().mode() == NaoControlSession.Mode.NPC && controlSession.selection().slot() == slot) {
+                    reply = "現在は手動操作中です。";
+                } else {
+                    n.chatCallTarget = sender.getUuid().toString();
+                    n.chatCallForced = decision.call() == NpcChatPolicy.Call.FORCED;
+                    routeWaypoints[slot-1] = null;
+                }
+            }
+            NpcChatPolicy.remember(n.chatHistory,world.getTime(),sender.getUuid().toString(),text);
+            NpcChatPolicy.remember(n.chatHistory,world.getTime(),n.id,reply);
+            if (memories != null) memories.rememberEvent(slot-1,day,loopTick,"npc_chat",text+" → "+reply);
+            sender.sendMessage(Text.literal(String.format("NPC%03d：%s",slot,reply)),false);
+        }
+    }
+
+    private static Vec3d chatCallStep(NaoLifeStore.Nao n, Vec3d previous, MinecraftServer server) {
+        ServerPlayerEntity target;
+        try { target=server.getPlayerManager().getPlayer(UUID.fromString(n.chatCallTarget)); }
+        catch (IllegalArgumentException ex) { n.chatCallTarget=null; return previous; }
+        if (target == null || target.getServerWorld()!=world) { n.chatCallTarget=null; return previous; }
+        if (previous.squaredDistanceTo(target.getPos())<=2.25) {
+            n.chatCallTarget=null;n.emotion.joy=Math.min(100,n.emotion.joy+8);
+            target.sendMessage(Text.literal(String.format("NPC%03d：到着しました。",n.number)),false);
+            return previous;
+        }
+        Vec3d delta=target.getPos().subtract(previous);
+        double horizontal=Math.hypot(delta.x,delta.z);
+        if(horizontal<0.01)return previous;
+        double speed=Math.min(horizontal,n.chatCallForced?0.12:0.07);
+        Vec3d next=previous.add(delta.x*speed/horizontal,0,delta.z*speed/horizontal);
+        BlockPos feet=BlockPos.ofFloored(next),support=feet.down();
+        if(world.isChunkLoaded(feet)&&world.isChunkLoaded(support)&&world.isAir(feet)&&world.isAir(feet.up())
+            &&world.getFluidState(feet).isEmpty()&&world.getFluidState(support).isEmpty()
+            &&world.getBlockState(support).isSolidBlock(world,support)&&!NaoLifeAI.danger(world,next))return next;
+        return previous;
     }
 
     private static int start(ServerCommandSource src) {
@@ -1833,7 +1889,9 @@ public class DoppelgangerMod implements ModInitializer {
             if (samples.isEmpty()) continue;
             Vec3d previous = ghost.getPos();
             Vec3d pos = previous;
-            if (!aiMode) {
+            if (life != null && i < life.count() && life.get(i).chatCallTarget != null) {
+                pos = chatCallStep(life.get(i), previous, server);
+            } else if (!aiMode) {
                 pos = samples.get(Math.min(loopTick, samples.size() - 1));
             } else if (lifeAiEnabled && life != null && i < life.count() && memories != null) {
                 NaoLifeStore.Nao nao = life.get(i);
