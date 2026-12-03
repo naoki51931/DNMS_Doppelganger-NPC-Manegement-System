@@ -33,13 +33,14 @@ export function generate(input:string,c:Context):string|null{
  }
  const graph=buildGraph(c.facts);
  const direct=graph.filter(e=>q.includes(e.subject));
- const related=direct.flatMap(e=>graph.filter(x=>x.subject===e.object&&x.subject!==e.subject)).slice(0,3);
+ const related=direct.flatMap(e=>walkGraph(graph,e.subject)).slice(0,6);
  const matches=c.facts.filter(f=>f.word.length>=2&&q.includes(f.word)).sort((a,b)=>b.word.length-a.word.length).slice(0,3);
  if(!ps.length&&matches.length&&i!=='unknown'){
  for(const f of matches)ps.push({subject:f.word,predicate:f.meaning,mode:f.teacher===0?'fact':'hypothesis'});
  if(i==='compare'&&matches.length<2)ps.push({subject:'比較対象',predicate:'もう一方の知識が不足している',mode:'unknown'});
  if(i==='cause')ps.push({subject:'理由',predicate:'因果関係を確かめる根拠がまだ足りない',mode:'unknown'});
  }
+ if(i==='description'||i==='definition'||i==='compare'){for(const e of direct.filter(e=>e.relation==='is-a')){const chain=walkGraph(graph,e.subject);for(const x of chain.filter(x=>x.relation==='is-a'&&x.subject!==e.subject)){const predicate=x.object+'の一種';if(!ps.some(p=>p.subject===e.subject&&p.predicate===predicate))ps.push({subject:e.subject,predicate,mode:'hypothesis'});}}}
  if(!ps.length)return null;
  if(i==='description'||i==='definition')for(const e of related)if(!ps.some(p=>p.subject===e.subject))ps.push({subject:e.subject,predicate:e.definition,mode:e.tentative?'hypothesis':'fact'});
  const candidates=[ps.map(realize).join(''),ps.map((p,j)=>j===0?realize(p):'また、'+realize(p)).join('')];
@@ -61,4 +62,13 @@ export function score(text:string,q:string,ps:Proposition[],previous:string,c:Co
  const personality=c.fatigue>70?Math.max(0,1-text.length/500):1;
  const natural=/。また、/.test(text)&&ps.length>2?0.6:1;
  return .30*relevant+.25*grounded+.20*context+.15*personality+.10*natural;
+}
+
+export function walkGraph(graph:Edge[],start:string):Edge[]{
+ const seen=new Set([start]),out:Edge[]=[];let frontier=[start];
+ for(let depth=0;depth<4&&frontier.length;depth++){const next:string[]=[];for(const node of frontier)for(const e of graph){if(e.subject!==node||e.relation!=='is-a'||seen.has(e.object))continue;seen.add(e.object);out.push(e);next.push(e.object);if(out.length>=16)return out;}frontier=next;}return out;
+}
+export function knowledgeQuestion(facts:Fact[],used:string[]):string|null{
+ const f=facts.find(f=>f.word.length>=2&&!used.some(t=>t.includes(f.word)));
+ return f?f.word+'について、どんなことを知っている？':null;
 }
