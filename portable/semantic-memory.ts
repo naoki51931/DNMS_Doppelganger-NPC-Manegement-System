@@ -14,6 +14,7 @@ export function semanticAnswer(s:SemanticMemory,text:string):string|null{
  const m=norm(text.replace(/@NPC\d{3}/gi,'')).match(/^(.+?)(?:とは(?:何|なに)?|って(?:何|なに)|の意味(?:は)?)[?？。]*$/);if(!m)return null;
  const word=norm(m[1]),matches=s.entries.filter(e=>e.word===word);
  if(!matches.length)return null;
+ if(review({entries:s.entries}).some(r=>r.word===word&&r.status==='conflict'))return word+'については矛盾する説明があるから、今は断定できないよ。';
  return matches.length===1?word+'は「'+matches[0].meaning+'」'+(matches[0].teacher===0?'という意味だと教わったよ。':'という意味かもしれない。会話からの仮説だよ。'):word+'には複数の説明を教わっているよ。'+matches.map(e=>e.meaning).join(' / ')+'。どの意味か確認したいな。';
 }
 export function restoreSemantic(value:unknown):SemanticMemory{
