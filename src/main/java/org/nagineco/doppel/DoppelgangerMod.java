@@ -1890,7 +1890,9 @@ public class DoppelgangerMod implements ModInitializer {
                         : nao.actionAttempts.getOrDefault("COLLECT", 0);
                     boolean skillReady = org.nagineco.doppel.core.PhysicalWorkPerformance
                         .canExecuteCollection(workSkill, i, workAttempt);
-                    boolean harvested = skillReady && NaoWorkPatch.harvest(world, previous, nao);
+                    boolean harvested = skillReady && (nao.constructionActive
+                        ? NaoWorkPatch.harvest(world, previous, nao)
+                        : NaoMining.step(world, previous, nao));
                     life.observeAction(i, NaoActionLearning.Action.COLLECT, harvested);
                     if (harvested && physicalSkills != null && i < physicalSkills.count()) {
                         physicalSkills.configure(physicalSkillMode, 1);
