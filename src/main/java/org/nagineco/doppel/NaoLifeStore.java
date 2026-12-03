@@ -40,6 +40,8 @@ public final class NaoLifeStore {
         public int blockedSteps;
         public long decisions;
         public int miningTier = 0;
+        public org.nagineco.doppel.core.NpcChatPolicy.Emotion emotion = new org.nagineco.doppel.core.NpcChatPolicy.Emotion();
+        public List<org.nagineco.doppel.core.NpcChatPolicy.Entry> chatHistory = new ArrayList<>();
         public Map<String, Integer> inventory = new HashMap<>();
         public Map<String, Double> goalRewards = new HashMap<>();
         public Map<String, Integer> goalAttempts = new HashMap<>();
@@ -75,6 +77,8 @@ public final class NaoLifeStore {
                 if (n.planStep == null) n.planStep = "OBSERVE";
                 if (n.lastRecalledMemory == null) n.lastRecalledMemory = "";
                 if (n.personalRelationships == null) n.personalRelationships = new HashMap<>();
+                if (n.emotion == null) n.emotion = new org.nagineco.doppel.core.NpcChatPolicy.Emotion();
+                if (n.chatHistory == null) n.chatHistory = new ArrayList<>();
                 if (n.inventory == null) n.inventory = new HashMap<>();
                 if (n.goalRewards == null) n.goalRewards = new HashMap<>();
                 if (n.goalAttempts == null) n.goalAttempts = new HashMap<>();
