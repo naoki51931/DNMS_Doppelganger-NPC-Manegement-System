@@ -36,5 +36,6 @@ export function advanceDialogue(d:Dialogue,mood:Mood,level=0):Turn|null{
  else if(!d.used.includes(followups[d.topic][1])&&mood.fatigue<85){text=followups[d.topic][1];}
  else if(d.used.includes('話せてよかった。ありがとう。')){text='こちらこそ。また話そうね。';d.done=true;}
  else{text='話せてよかった。ありがとう。';}
+ const last=d.used[d.used.length-1];if(last&&text.normalize('NFKC').replace(/\s/g,'')===last.normalize('NFKC').replace(/\s/g,'')){text='同じだからって繰り返さないでよー。別の考えも聞かせてほしいな。';d.pending=null;}
  d.used.push(text);d.next=to;return {from,to,text};
 }
