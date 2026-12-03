@@ -42,6 +42,9 @@ public final class NaoLifeStore {
         public int miningTier = 0;
         public String chatCallTarget;
         public boolean chatCallForced;
+        public boolean chatHoldOnArrival;
+        public boolean chatWaiting;
+        public String chatController;
         public org.nagineco.doppel.core.NpcChatPolicy.Emotion emotion = new org.nagineco.doppel.core.NpcChatPolicy.Emotion();
         public List<org.nagineco.doppel.core.NpcChatPolicy.Entry> chatHistory = new ArrayList<>();
         public Map<String, Integer> inventory = new HashMap<>();
