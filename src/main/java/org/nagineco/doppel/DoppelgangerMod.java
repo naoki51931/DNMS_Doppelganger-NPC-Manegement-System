@@ -1741,6 +1741,7 @@ public class DoppelgangerMod implements ModInitializer {
                     n.chatCallTarget = sender.getUuid().toString();
                     n.chatCallForced = decision.call() == NpcChatPolicy.Call.FORCED;
                     routeWaypoints[slot-1] = null;
+                    chatRoutes.remove(n);
                 }
             }
             NpcChatPolicy.remember(n.chatHistory,world.getTime(),sender.getUuid().toString(),text);
@@ -1750,26 +1751,47 @@ public class DoppelgangerMod implements ModInitializer {
         }
     }
 
+    private record ChatRoute(BlockPos goal, int floor, long retry, Deque<org.nagineco.doppel.core.NaoGridPathfinder.Cell> cells) {}
+    private static final Map<NaoLifeStore.Nao,ChatRoute> chatRoutes = new java.util.WeakHashMap<>();
+    private static boolean chatWalkable(int x,int y,int z) {
+        BlockPos feet=new BlockPos(x,y,z), support=feet.down();
+        return world.isChunkLoaded(feet)&&world.isChunkLoaded(support)&&world.isAir(feet)&&world.isAir(feet.up())
+            &&world.getFluidState(feet).isEmpty()&&world.getFluidState(support).isEmpty()
+            &&world.getBlockState(support).isSolidBlock(world,support)&&!NaoLifeAI.danger(world,new Vec3d(x+0.5,y,z+0.5));
+    }
     private static Vec3d chatCallStep(NaoLifeStore.Nao n, Vec3d previous, MinecraftServer server) {
         ServerPlayerEntity target;
         try { target=server.getPlayerManager().getPlayer(UUID.fromString(n.chatCallTarget)); }
-        catch (IllegalArgumentException ex) { n.chatCallTarget=null; return previous; }
-        if (target == null || target.getServerWorld()!=world) { n.chatCallTarget=null; return previous; }
+        catch (IllegalArgumentException ex) { n.chatCallTarget=null; chatRoutes.remove(n); return previous; }
+        if (target == null || target.getServerWorld()!=world) { n.chatCallTarget=null; chatRoutes.remove(n); return previous; }
         if (previous.squaredDistanceTo(target.getPos())<=2.25) {
-            n.chatCallTarget=null;n.emotion.joy=Math.min(100,n.emotion.joy+8);
+            n.chatCallTarget=null;chatRoutes.remove(n);n.emotion.joy=Math.min(100,n.emotion.joy+8);
             target.sendMessage(Text.literal(String.format("NPC%03d：到着しました。",n.number)),false);
             return previous;
         }
-        Vec3d delta=target.getPos().subtract(previous);
-        double horizontal=Math.hypot(delta.x,delta.z);
-        if(horizontal<0.01)return previous;
-        double speed=Math.min(horizontal,n.chatCallForced?0.12:0.07);
-        Vec3d next=previous.add(delta.x*speed/horizontal,0,delta.z*speed/horizontal);
-        BlockPos feet=BlockPos.ofFloored(next),support=feet.down();
-        if(world.isChunkLoaded(feet)&&world.isChunkLoaded(support)&&world.isAir(feet)&&world.isAir(feet.up())
-            &&world.getFluidState(feet).isEmpty()&&world.getFluidState(support).isEmpty()
-            &&world.getBlockState(support).isSolidBlock(world,support)&&!NaoLifeAI.danger(world,next))return next;
-        return previous;
+        BlockPos start=BlockPos.ofFloored(previous), goal=target.getBlockPos();
+        int y=start.getY(); long now=server.getTicks();
+        ChatRoute route=chatRoutes.get(n);
+        if(route==null || route.floor()!=y || (now>=route.retry() && (!route.goal().equals(goal)||route.cells().isEmpty()))) {
+            var from=new org.nagineco.doppel.core.NaoGridPathfinder.Cell(start.getX(),start.getZ());
+            int dx=goal.getX()-start.getX(), dz=goal.getZ()-start.getZ();
+            double scale=Math.min(1,24.0/Math.max(1,Math.max(Math.abs(dx),Math.abs(dz))));
+            int gx=start.getX()+(int)Math.round(dx*scale),gz=start.getZ()+(int)Math.round(dz*scale);
+            var path=org.nagineco.doppel.core.NaoGridPathfinder.find(from,
+                new org.nagineco.doppel.core.NaoGridPathfinder.Cell(gx,gz),(x,z)->chatWalkable(x,y,z),32);
+            route=new ChatRoute(goal,y,now+40,new ArrayDeque<>(path));chatRoutes.put(n,route);
+            NaoDiagnosticLog.record(n,world.getTime(),day,loopTick,previous,path.isEmpty()?"CALL_PATH_FAILED":"CALL_PATH_FOUND","steps="+path.size());
+        }
+        if(route.cells().isEmpty())return previous;
+        var cell=route.cells().peek();
+        Vec3d delta=new Vec3d(cell.x()+0.5,previous.y,cell.z()+0.5).subtract(previous);
+        double distance=delta.length();
+        if(distance<0.03){route.cells().remove();return previous;}
+        double speed=Math.min(distance,n.chatCallForced?0.12:0.07);
+        Vec3d next=previous.add(delta.multiply(speed/distance));
+        BlockPos feet=BlockPos.ofFloored(next);
+        if(chatWalkable(feet.getX(),feet.getY(),feet.getZ()))return next;
+        route.cells().clear();return previous;
     }
 
     private static int start(ServerCommandSource src) {
