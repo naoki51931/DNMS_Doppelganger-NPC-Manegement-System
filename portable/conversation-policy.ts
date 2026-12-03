@@ -2,14 +2,15 @@
 export type Turn={from:number;to?:number;text:string};
 export type Mood={joy:number;trust:number;fear:number;fatigue:number};
 const topics=['好きな季節','最近考えていること','音楽','読書','将来の目標','友達との関係','休日の過ごし方'];
-export function opening(id:number,round:number){return topics[(id+round)%topics.length]+'について話さない？';}
-export function reply(id:number,text:string,history:Turn[],mood:Mood):string{
- const q=text.replace(/@NPC\d{3}/gi,'').trim();const prev=history.filter(t=>t.from===id).slice(-1)[0]?.text;
+export function personalityVariant(id:number,level:number){return Math.max(0,Math.min(100,level))===0?0:Math.floor((id*37%101)*Math.max(0,Math.min(100,level))/100);}
+export function opening(id:number,round:number,level=0){return topics[(personalityVariant(id,level)+round)%topics.length]+'について話さない？';}
+export function reply(id:number,text:string,history:Turn[],mood:Mood,level=0):string{
+ const variant=personalityVariant(id,level);const q=text.replace(/@NPC\d{3}/gi,'').trim();const prev=history.filter(t=>t.from===id).slice(-1)[0]?.text;
  if(/ありがとう|感謝/.test(q))return 'こちらこそ。話してくれてうれしいよ。';
  if(/こんにちは|こんばんは|おはよう|初めまして/.test(q))return 'こんにちは。今日はどんなことを話そうか？';
  if(/元気|気分|感情/.test(q))return mood.fatigue>70?'少し疲れているけど、話すのは好きだよ。':mood.joy>60?'今日は気分がいいよ。あなたはどう？':'落ち着いているよ。あなたはどんな気分？';
- if(/季節/.test(q))return ['春の新しい始まりが好きだな。','夏の長い夕暮れが好きだな。','秋の静かな雰囲気が好きだな。','冬の澄んだ空気が好きだな。'][id%4]+' あなたは？';
- if(/音楽/.test(q))return ['静かな曲を聴く時間が好きだな。','明るい曲で気分を変えたいな。'][id%2]+' どんな曲が好き？';
+ if(/季節/.test(q))return ['春の新しい始まりが好きだな。','夏の長い夕暮れが好きだな。','秋の静かな雰囲気が好きだな。','冬の澄んだ空気が好きだな。'][variant%4]+' あなたは？';
+ if(/音楽/.test(q))return ['静かな曲を聴く時間が好きだな。','明るい曲で気分を変えたいな。'][variant%2]+' どんな曲が好き？';
  if(/読書|本/.test(q))return '知らない考え方に出会える本がいいな。最近何か読んだ？';
  if(/目標|将来/.test(q))return 'もっといろいろな考え方を知って、自分で判断できるようになりたいな。あなたの目標は？';
  if(/友達|関係/.test(q))return '意見が違っても話し合える関係がいいと思う。あなたはどう思う？';
