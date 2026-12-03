@@ -1,9 +1,9 @@
 // DNMS authoritative portable offline decision policy. No world or DOM dependencies.
-export type Emotion={joy:number;trust:number;fear:number;fatigue:number;anger:number;sadness:number;curiosity:number};
+export type Emotion={joy:number;trust:number;fear:number;fatigue:number;anger:number;sadness:number;curiosity:number;arousal?:number};
 export type Actor={emotion?:Emotion;action:string;mined:number;auto:boolean;items:Record<string,number>;stored?:Record<string,number>};
 export type ChatEntry={tick:number;from:number;to?:number;text:string};
-export const feelings=(n:Actor)=>n.emotion??(n.emotion={joy:50,trust:60,fear:10,fatigue:0,anger:0,sadness:0,curiosity:65});
-export const adjust=(n:Actor,k:keyof Emotion,d:number)=>{const e=feelings(n);e[k]=Math.max(0,Math.min(100,e[k]+d));};
+export const feelings=(n:Actor)=>{const e=n.emotion??(n.emotion={joy:50,trust:60,fear:10,fatigue:0,anger:0,sadness:0,curiosity:65});if(!Number.isFinite(e.arousal))e.arousal=0;return e;};
+export const adjust=(n:Actor,k:keyof Emotion,d:number)=>{const e=feelings(n);e[k]=Math.max(0,Math.min(100,(e[k]??0)+d));};
 export const tickEmotion=(n:Actor)=>{adjust(n,'fatigue',n.auto?1:-3);adjust(n,'fear',-1);};
 export const recipients=(value:string,count:number,selected:number)=>{const ids=[...new Set(Array.from(value.matchAll(/@NPC(\d{3})(?!\d)/gi),m=>Number(m[1])).filter(id=>id>=1&&id<=count))];return ids.length?ids:/@プレイヤー|@NPC/i.test(value)?[]:[selected];};
 export function decideChat(n:Actor,value:string):{reply:string;call?:'forced'|'normal';hold?:boolean;resume?:boolean}{
