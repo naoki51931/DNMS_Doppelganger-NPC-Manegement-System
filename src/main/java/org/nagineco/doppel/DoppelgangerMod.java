@@ -1734,11 +1734,20 @@ public class DoppelgangerMod implements ModInitializer {
             var n = life.get(slot-1);
             var decision = NpcChatPolicy.decide(n.emotion,text,n.goal.name(),n.inventory,Map.of());
             String reply = decision.reply();
-            if (decision.call() != NpcChatPolicy.Call.NONE) {
+            if ((decision.resume() || decision.call() != NpcChatPolicy.Call.NONE)
+                    && n.chatController != null && !authorized && !n.chatController.equals(sender.getUuid().toString())) {
+                reply = "現在は別のプレイヤーの指示を実行中です。";
+            } else if (decision.resume()) {
+                n.chatCallTarget=null; n.chatWaiting=false; n.chatHoldOnArrival=false; n.chatController=null;
+                chatRoutes.remove(n); routeWaypoints[slot-1]=null;
+            } else if (decision.call() != NpcChatPolicy.Call.NONE) {
                 if (controlSession.selection().mode() == NaoControlSession.Mode.NPC && controlSession.selection().slot() == slot) {
                     reply = "現在は手動操作中です。";
                 } else {
                     n.chatCallTarget = sender.getUuid().toString();
+                    n.chatController = n.chatCallTarget;
+                    n.chatWaiting = false;
+                    n.chatHoldOnArrival = decision.hold();
                     n.chatCallForced = decision.call() == NpcChatPolicy.Call.FORCED;
                     routeWaypoints[slot-1] = null;
                     chatRoutes.remove(n);
@@ -1762,11 +1771,13 @@ public class DoppelgangerMod implements ModInitializer {
     private static Vec3d chatCallStep(NaoLifeStore.Nao n, Vec3d previous, MinecraftServer server) {
         ServerPlayerEntity target;
         try { target=server.getPlayerManager().getPlayer(UUID.fromString(n.chatCallTarget)); }
-        catch (IllegalArgumentException ex) { n.chatCallTarget=null; chatRoutes.remove(n); return previous; }
+        catch (IllegalArgumentException ex) { n.chatCallTarget=null; n.chatController=null; n.chatHoldOnArrival=false; chatRoutes.remove(n); return previous; }
         if (target == null || target.getServerWorld()!=world) { n.chatCallTarget=null; chatRoutes.remove(n); return previous; }
         if (previous.squaredDistanceTo(target.getPos())<=2.25) {
-            n.chatCallTarget=null;chatRoutes.remove(n);n.emotion.joy=Math.min(100,n.emotion.joy+8);
-            target.sendMessage(Text.literal(String.format("NPC%03d：到着しました。",n.number)),false);
+            n.chatCallTarget=null;n.chatWaiting=n.chatHoldOnArrival;n.chatHoldOnArrival=false;if(!n.chatWaiting)n.chatController=null;chatRoutes.remove(n);n.emotion.joy=Math.min(100,n.emotion.joy+8);
+            String arrival=n.chatWaiting?"到着しました。次の指示までここで待機します。":"到着しました。";
+            NpcChatPolicy.remember(n.chatHistory,world.getTime(),n.id,arrival);
+            target.sendMessage(Text.literal(String.format("NPC%03d：%s",n.number,arrival)),false);
             return previous;
         }
         BlockPos start=BlockPos.ofFloored(previous), goal=target.getBlockPos();
@@ -1913,6 +1924,8 @@ public class DoppelgangerMod implements ModInitializer {
             Vec3d pos = previous;
             if (life != null && i < life.count() && life.get(i).chatCallTarget != null) {
                 pos = chatCallStep(life.get(i), previous, server);
+            } else if (life != null && i < life.count() && life.get(i).chatWaiting) {
+                pos = previous;
             } else if (!aiMode) {
                 pos = samples.get(Math.min(loopTick, samples.size() - 1));
             } else if (lifeAiEnabled && life != null && i < life.count() && memories != null) {
