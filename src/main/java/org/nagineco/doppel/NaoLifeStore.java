@@ -39,6 +39,7 @@ public final class NaoLifeStore {
         public long goalUntilTick;
         public int blockedSteps;
         public long decisions;
+        public int miningTier = 0;
         public Map<String, Integer> inventory = new HashMap<>();
         public Map<String, Double> goalRewards = new HashMap<>();
         public Map<String, Integer> goalAttempts = new HashMap<>();
