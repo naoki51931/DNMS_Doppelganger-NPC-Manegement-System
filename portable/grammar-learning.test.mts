@@ -1,0 +1,2 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {newGrammar,observeGrammar,assemble} from './grammar-learning.ts';
+test('learn and recombine',()=>{const m=newGrammar();observeGrammar(m,'奈央が本を読む。');assert.equal(assemble(m,{'が':'友人','を':'新聞'},'読む'),null);observeGrammar(m,'友人が雑誌を読む。');assert.equal(assemble(m,{'が':'奈央','を':'新聞'},'読む'),'奈央が新聞を読む。');assert.equal(observeGrammar(m,'何を読む？'),false);});
