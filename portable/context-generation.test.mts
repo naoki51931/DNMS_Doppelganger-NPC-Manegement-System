@@ -1,2 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {contextualAnswer} from './context-generation.ts';import {newGrammar,observeGrammar} from './grammar-learning.ts';import {newMotivation} from './motivation-policy.ts';
 test('grounded goal and grammar',()=>{const s={grammar:newGrammar(),motivation:newMotivation(),mood:{fatigue:90,curiosity:10,joy:50,fear:0,trust:50}};s.motivation.goal='rest';assert.match(contextualAnswer('何をしたい？',s)!,/休息/);observeGrammar(s.grammar,'奈央が本を読む。');observeGrammar(s.grammar,'友人が雑誌を読む。');assert.equal(contextualAnswer('文を作って：奈央、新聞、読む',s),'奈央が新聞を読む。');assert.equal(contextualAnswer('天気は？',s),null);});
+
+import {newBody,stimulate,decayBody} from './body-policy.ts';
+test('sensory memory is distinct from current signal',()=>{const body=newBody();body.enabled=true;const s={body,grammar:newGrammar(),motivation:newMotivation(),mood:{fatigue:0,curiosity:50,joy:50,fear:0,trust:50}};const e=stimulate(body,'leftHand','touch',50,1000)!;decayBody(body,60000);assert.match(contextualAnswer('最後の感覚は？',s)!,new RegExp(e.perceived.toFixed(1)));assert.match(contextualAnswer('今の感覚は？',s)!,/ほぼゼロ/);});
