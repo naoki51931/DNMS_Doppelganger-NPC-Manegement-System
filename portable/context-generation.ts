@@ -18,6 +18,12 @@ export function contextualAnswer(input:string,s:State):string|null{
  const values=Object.entries(s.body.signals).flatMap(([part,signals])=>Object.entries(signals??{}).filter(([,v])=>Number.isFinite(v)&&v>=0.1).map(([sense,v])=>labels[part as keyof typeof labels]+'の'+senses[sense as keyof typeof senses]+' '+v.toFixed(1)));
  return '仮想身体は有効だよ。'+(values.length?values.join('、'):'現在の感覚信号はほぼゼロ')+'。シミュレーションの計算値だよ。';
  }
+ if(/^(?:感覚の記憶|身体の経験|最後の感覚)(?:は|を教えて)?[?？。]?$/.test(q)){
+ const e=s.body?.memory.slice(-1)[0];if(!e)return '仮想身体の感覚記録はまだないよ。';
+ const labels={head:'頭',torso:'胴体',leftHand:'左手',rightHand:'右手',leftFoot:'左足',rightFoot:'右足'};
+ const senses={touch:'触覚',warmth:'温覚',cold:'冷覚',pain:'痛覚',position:'位置感覚'};
+ return '最後の仮想感覚記録は'+labels[e.part]+'の'+senses[e.sense]+'。入力 '+e.input.toFixed(1)+'、記録時の計算値 '+e.perceived.toFixed(1)+'だよ。現在の感覚値とは別の記録だよ。';
+ }
  const m=q.match(/^文を作って[:：]\s*([^、,]+)[、,]\s*([^、,]+)[、,]\s*([^、,]+)$/);
  if(m)return assemble(s.grammar,{'が':m[1].trim(),'を':m[2].trim()},m[3].trim())??'その文法パターンはまだ十分に学習していないよ。';
  return null;
