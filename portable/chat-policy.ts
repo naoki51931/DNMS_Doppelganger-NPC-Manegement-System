@@ -1,6 +1,7 @@
+import {newConsent,type ConsentState} from './consent-policy.ts';
 // DNMS authoritative portable offline decision policy. No world or DOM dependencies.
 export type Emotion={joy:number;trust:number;fear:number;fatigue:number;anger:number;sadness:number;curiosity:number;arousal?:number};
-export type Actor={suggestionActive?:boolean;emotion?:Emotion;action:string;mined:number;auto:boolean;items:Record<string,number>;stored?:Record<string,number>};
+export type Actor={consent?:ConsentState;suggestionActive?:boolean;emotion?:Emotion;action:string;mined:number;auto:boolean;items:Record<string,number>;stored?:Record<string,number>};
 export type ChatEntry={tick:number;from:number;to?:number;text:string};
 export const feelings=(n:Actor)=>{const e=n.emotion??(n.emotion={joy:50,trust:60,fear:10,fatigue:0,anger:0,sadness:0,curiosity:65});if(!Number.isFinite(e.arousal))e.arousal=0;return e;};
 export const adjust=(n:Actor,k:keyof Emotion,d:number)=>{const e=feelings(n);e[k]=Math.max(0,Math.min(100,(e[k]??0)+d));};
@@ -24,3 +25,5 @@ export const wantedResource=(tier:number,logs:number)=>tier===0||logs<1?'LOG':ti
 export const shouldReturn=(items:Record<string,number>)=>Object.values(items).reduce((a,b)=>a+b,0)>=64||(items.DIAMOND_ORE??0)>=3;
 
 export function updateSuggestion(n:Actor,input:string):boolean|null{const q=input.normalize('NFKC').replace(/@NPC\d{3}/gi,'').trim();if(q==='催眠解除'){n.suggestionActive=false;return false;}if(q==='催眠'){n.suggestionActive=true;return true;}return null;}
+
+export function consentFor(n:Actor):ConsentState{return n.consent??(n.consent=newConsent());}
