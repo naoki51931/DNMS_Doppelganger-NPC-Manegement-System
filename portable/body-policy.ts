@@ -1,5 +1,6 @@
-export const parts=['head','torso','leftHand','rightHand','leftFoot','rightFoot'] as const;
+export const parts=['head','torso','leftHand','rightHand','leftFoot','rightFoot','leftThumb','leftIndex','leftMiddle','leftRing','leftLittle','rightThumb','rightIndex','rightMiddle','rightRing','rightLittle'] as const;
 export type Part=typeof parts[number];
+const fingerParts:Record<string,Part>={'左親指':'leftThumb','左人差し指':'leftIndex','左中指':'leftMiddle','左薬指':'leftRing','左小指':'leftLittle','右親指':'rightThumb','右人差し指':'rightIndex','右中指':'rightMiddle','右薬指':'rightRing','右小指':'rightLittle'};
 export type Sense='touch'|'warmth'|'cold'|'pain'|'position';
 export type SensoryEvent={at:number;part:Part;sense:Sense;input:number;perceived:number};
 export type Body={responseMode?:'normal'|'test';sensitivity?:number;enabled:boolean;signals:Partial<Record<Part,Partial<Record<Sense,number>>>>;memory:SensoryEvent[]};
@@ -19,8 +20,8 @@ export function calibrateSense(b:Body,active:boolean,input:string):boolean{if(!a
 // Explicit, bounded virtual sensor test commands; no implied physical experience.
 export function sensorCommand(b:Body,input:string):SensoryEvent|null{
  const q=input.normalize('NFKC').replace(/@NPC\d{3}/gi,'').trim();
- const m=q.match(/^(左手|右手|左足|右足)の(触覚|温覚|冷覚)テスト(?:[。！!])?$/);if(!m)return null;
- const p:Record<string,Part>={'左手':'leftHand','右手':'rightHand','左足':'leftFoot','右足':'rightFoot'};
+ const m=q.match(/^(左手|右手|左足|右足|左親指|左人差し指|左中指|左薬指|左小指|右親指|右人差し指|右中指|右薬指|右小指)の(触覚|温覚|冷覚)テスト(?:[。！!])?$/);if(!m)return null;
+ const p:Record<string,Part>={'左手':'leftHand','右手':'rightHand','左足':'leftFoot','右足':'rightFoot',...fingerParts};
  const senses:Record<string,Sense>={'触覚':'touch','温覚':'warmth','冷覚':'cold'};
  return stimulate(b,p[m[1]],senses[m[2]],50,1000);
 }
@@ -28,15 +29,15 @@ export function sensorCommand(b:Body,input:string):SensoryEvent|null{
 export function interpretTouch(b:Body,input:string):{event:SensoryEvent;prediction:boolean}|null{
  if(!b.enabled)return null;
  const q=input.normalize('NFKC').replace(/@NPC\d{3}/gi,'').trim();
- const m=q.match(/^(左手|右手|左足|右足)に(触れる|触れたらどう感じる|触ったらどう感じる)[。?？]?$/);if(!m)return null;
- const p:Record<string,Part>={'左手':'leftHand','右手':'rightHand','左足':'leftFoot','右足':'rightFoot'};
+ const m=q.match(/^(左手|右手|左足|右足|左親指|左人差し指|左中指|左薬指|左小指|右親指|右人差し指|右中指|右薬指|右小指)に(触れる|触れたらどう感じる|触ったらどう感じる)[。?？]?$/);if(!m)return null;
+ const p:Record<string,Part>={'左手':'leftHand','右手':'rightHand','左足':'leftFoot','右足':'rightFoot',...fingerParts};
  const prediction=m[2]!=='触れる';const target=prediction?{...b,signals:Object.fromEntries(Object.entries(b.signals).map(([k,v])=>[k,{...v}])),memory:[]}:b;
  const event=stimulate(target,p[m[1]],'touch',50,1000);return event?{event,prediction}:null;
 }
 
 export function describeSensor(b:Body,e:SensoryEvent,prediction=false):string{
  if(b.responseMode==='test')return (prediction?'予測値 ':'計算値 ')+e.perceived.toFixed(1)+(prediction?'。身体信号は変更していないよ。':'。');
- const part={head:'頭',torso:'胴体',leftHand:'左手',rightHand:'右手',leftFoot:'左足',rightFoot:'右足'}[e.part];
+ const part={head:'頭',torso:'胴体',leftHand:'左手',rightHand:'右手',leftFoot:'左足',rightFoot:'右足',leftThumb:'左親指',leftIndex:'左人差し指',leftMiddle:'左中指',leftRing:'左薬指',leftLittle:'左小指',rightThumb:'右親指',rightIndex:'右人差し指',rightMiddle:'右中指',rightRing:'右薬指',rightLittle:'右小指'}[e.part];
  if(e.perceived<0.1)return prediction?'ほとんど変化はなさそう。':'特に変化はないみたい。';
  if(e.sense==='touch')return prediction?part+'に何か触れたような反応になりそう。':part+'に何か触れたみたい。';
  if(e.sense==='warmth'||e.sense==='cold')return part+'が'+(e.sense==='warmth'?'温かく':'冷たく')+(prediction?'なりそう。':'なったみたい。');
@@ -47,6 +48,6 @@ export function imaginedSense(b:Body,active:boolean,input:string):SensoryEvent|n
  if(!active||!b.enabled)return null;
  const q=input.normalize('NFKC').replace(/@NPC\d{3}/gi,'').trim();
  const m=q.match(/^(左手|右手|左足|右足)(?:が(温かくなる|冷たくなる)|に(風が当たる))(?:と想像してみて)?[。]?(?:どう感じる[?？]?)?$/);if(!m)return null;
- const p:Record<string,Part>={'左手':'leftHand','右手':'rightHand','左足':'leftFoot','右足':'rightFoot'};
+ const p:Record<string,Part>={'左手':'leftHand','右手':'rightHand','左足':'leftFoot','右足':'rightFoot',...fingerParts};
  return stimulate(b,p[m[1]],m[2]==='温かくなる'?'warmth':m[2]==='冷たくなる'?'cold':'touch',50,1000);
 }
