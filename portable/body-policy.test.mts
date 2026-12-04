@@ -1,2 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {newBody,stimulate,decayBody} from './body-policy.ts';
 test('opt-in, threshold, decay and isolation',()=>{const a=newBody(),b=newBody();assert.equal(stimulate(a,'leftHand','touch',80,1000),null);a.enabled=true;assert.equal(stimulate(a,'leftHand','touch',5,1000)?.perceived,0);const e=stimulate(a,'leftHand','touch',80,1000)!;assert.ok(e.perceived>0);decayBody(a,5000);assert.ok(a.signals.leftHand!.touch!<e.perceived);assert.equal(b.memory.length,0);});
+
+import {interpretTouch} from './body-policy.ts';
+test('Japanese touch prediction does not mutate body',()=>{const b=newBody();b.enabled=true;const before=JSON.stringify(b);const p=interpretTouch(b,'@NPC001 左手に触れたらどう感じる？');assert.equal(p?.prediction,true);assert.ok((p?.event.perceived??0)>0);assert.equal(JSON.stringify(b),before);const e=interpretTouch(b,'@NPC001 左手に触れる');assert.equal(e?.prediction,false);assert.equal(b.memory.length,1);assert.equal(b.signals.leftHand?.touch,e?.event.perceived);});
