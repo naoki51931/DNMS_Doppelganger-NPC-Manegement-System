@@ -29,3 +29,13 @@ test('legacy actor defaults to no consent and persists independently',()=>{
  assert.equal(hasConsent(consentFor(b),'bodySimulation'),false);
  assert.equal(hasConsent(consentFor(JSON.parse(JSON.stringify(a))),'bodySimulation'),true);
 });
+
+import {decideDiagnosticConsent} from './consent-policy.ts';
+test('diagnostic preference respects state and prior refusal',()=>{
+ const s=newConsent(),c={suggestionActive:false,fatigue:10,fear:10};
+ assert.equal(decideDiagnosticConsent(s,'sensorySimulation',c),false);
+ assert.equal(decideDiagnosticConsent(s,'bodySimulation',{...c,suggestionActive:true}),false);
+ assert.equal(decideDiagnosticConsent(s,'bodySimulation',c),true);
+ assert.equal(decideDiagnosticConsent(s,'sensorySimulation',{...c,fear:90}),false);
+ assert.equal(decideDiagnosticConsent(s,'sensorySimulation',c),false);
+});
