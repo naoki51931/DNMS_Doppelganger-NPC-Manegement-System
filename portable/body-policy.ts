@@ -15,3 +15,12 @@ export function stimulate(b:Body,part:Part,sense:Sense,intensity:number,duration
 export function decayBody(b:Body,elapsedMs:number){if(!Number.isFinite(elapsedMs)||elapsedMs<=0)return;for(const state of Object.values(b.signals))if(state)for(const sense of Object.keys(state) as Sense[])state[sense]=clamp((state[sense]??0)*Math.exp(-elapsedMs/5000));}
 
 export function calibrateSense(b:Body,active:boolean,input:string):boolean{if(!active){b.sensitivity=1;return false;}if(!b.enabled)return false;if(input.normalize('NFKC').replace(/@NPC\d{3}/gi,'').trim()==='感覚が鋭くなる'){b.sensitivity=5;return true;}return false;}
+
+// Explicit, bounded virtual sensor test commands; no implied physical experience.
+export function sensorCommand(b:Body,input:string):SensoryEvent|null{
+ const q=input.normalize('NFKC').replace(/@NPC\d{3}/gi,'').trim();
+ const m=q.match(/^(左手|右手|左足|右足)の(触覚|温覚|冷覚)テスト(?:[。！!])?$/);if(!m)return null;
+ const p:Record<string,Part>={'左手':'leftHand','右手':'rightHand','左足':'leftFoot','右足':'rightFoot'};
+ const senses:Record<string,Sense>={'触覚':'touch','温覚':'warmth','冷覚':'cold'};
+ return stimulate(b,p[m[1]],senses[m[2]],50,1000);
+}
