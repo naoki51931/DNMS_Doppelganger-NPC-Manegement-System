@@ -11,6 +11,13 @@ export function contextualAnswer(input:string,s:State):string|null{
  return '今の目標は'+goals[g]+'だよ。'+reason+'などの内部状態から選んだ目標だよ。';
  }
  if(/^左手の触覚(?:は|を教えて)[?？。]?$/.test(q))return s.body?.enabled?'仮想身体の左手の触覚値は'+(s.body.signals.leftHand?.touch??0).toFixed(1)+'だよ。実際の身体感覚ではなく計算値だよ。':'仮想身体は無効だよ。';
+ if(/^(?:今の感覚|身体の状態|仮想身体の状態|感覚値)(?:は|を教えて)?[?？。]?$/.test(q)){
+ if(!s.body?.enabled)return '仮想身体は無効だよ。';
+ const labels={head:'頭',torso:'胴体',leftHand:'左手',rightHand:'右手',leftFoot:'左足',rightFoot:'右足'};
+ const senses={touch:'触覚',warmth:'温覚',cold:'冷覚',pain:'痛覚',position:'位置感覚'};
+ const values=Object.entries(s.body.signals).flatMap(([part,signals])=>Object.entries(signals??{}).filter(([,v])=>Number.isFinite(v)&&v>=0.1).map(([sense,v])=>labels[part as keyof typeof labels]+'の'+senses[sense as keyof typeof senses]+' '+v.toFixed(1)));
+ return '仮想身体は有効だよ。'+(values.length?values.join('、'):'現在の感覚信号はほぼゼロ')+'。シミュレーションの計算値だよ。';
+ }
  const m=q.match(/^文を作って[:：]\s*([^、,]+)[、,]\s*([^、,]+)[、,]\s*([^、,]+)$/);
  if(m)return assemble(s.grammar,{'が':m[1].trim(),'を':m[2].trim()},m[3].trim())??'その文法パターンはまだ十分に学習していないよ。';
  return null;
