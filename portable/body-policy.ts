@@ -42,3 +42,11 @@ export function describeSensor(b:Body,e:SensoryEvent,prediction=false):string{
  if(e.sense==='warmth'||e.sense==='cold')return part+'が'+(e.sense==='warmth'?'温かく':'冷たく')+(prediction?'なりそう。':'なったみたい。');
  return '仮想身体に変化があったみたい。';
 }
+
+export function imaginedSense(b:Body,active:boolean,input:string):SensoryEvent|null{
+ if(!active||!b.enabled)return null;
+ const q=input.normalize('NFKC').replace(/@NPC\d{3}/gi,'').trim();
+ const m=q.match(/^(左手|右手|左足|右足)(?:が(温かくなる|冷たくなる)|に(風が当たる))(?:と想像してみて)?[。]?(?:どう感じる[?？]?)?$/);if(!m)return null;
+ const p:Record<string,Part>={'左手':'leftHand','右手':'rightHand','左足':'leftFoot','右足':'rightFoot'};
+ return stimulate(b,p[m[1]],m[2]==='温かくなる'?'warmth':m[2]==='冷たくなる'?'cold':'touch',50,1000);
+}
