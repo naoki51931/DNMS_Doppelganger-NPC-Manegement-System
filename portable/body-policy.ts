@@ -2,7 +2,7 @@ export const parts=['head','torso','leftHand','rightHand','leftFoot','rightFoot'
 export type Part=typeof parts[number];
 export type Sense='touch'|'warmth'|'cold'|'pain'|'position';
 export type SensoryEvent={at:number;part:Part;sense:Sense;input:number;perceived:number};
-export type Body={sensitivity?:number;enabled:boolean;signals:Partial<Record<Part,Partial<Record<Sense,number>>>>;memory:SensoryEvent[]};
+export type Body={responseMode?:'normal'|'test';sensitivity?:number;enabled:boolean;signals:Partial<Record<Part,Partial<Record<Sense,number>>>>;memory:SensoryEvent[]};
 export function newBody():Body{return {enabled:false,signals:{},memory:[]};}
 const clamp=(n:number)=>Number.isFinite(n)?Math.max(0,Math.min(100,n)):0;
 export function stimulate(b:Body,part:Part,sense:Sense,intensity:number,duration:number,at=Date.now()):SensoryEvent|null{
@@ -32,4 +32,13 @@ export function interpretTouch(b:Body,input:string):{event:SensoryEvent;predicti
  const p:Record<string,Part>={'左手':'leftHand','右手':'rightHand','左足':'leftFoot','右足':'rightFoot'};
  const prediction=m[2]!=='触れる';const target=prediction?{...b,signals:Object.fromEntries(Object.entries(b.signals).map(([k,v])=>[k,{...v}])),memory:[]}:b;
  const event=stimulate(target,p[m[1]],'touch',50,1000);return event?{event,prediction}:null;
+}
+
+export function describeSensor(b:Body,e:SensoryEvent,prediction=false):string{
+ if(b.responseMode==='test')return (prediction?'予測値 ':'計算値 ')+e.perceived.toFixed(1)+(prediction?'。身体信号は変更していないよ。':'。');
+ const part={head:'頭',torso:'胴体',leftHand:'左手',rightHand:'右手',leftFoot:'左足',rightFoot:'右足'}[e.part];
+ if(e.perceived<0.1)return prediction?'ほとんど変化はなさそう。':'特に変化はないみたい。';
+ if(e.sense==='touch')return prediction?part+'に何か触れたような反応になりそう。':part+'に何か触れたみたい。';
+ if(e.sense==='warmth'||e.sense==='cold')return part+'が'+(e.sense==='warmth'?'温かく':'冷たく')+(prediction?'なりそう。':'なったみたい。');
+ return '仮想身体に変化があったみたい。';
 }
