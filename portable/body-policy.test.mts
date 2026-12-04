@@ -1,0 +1,2 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {newBody,stimulate,decayBody} from './body-policy.ts';
+test('opt-in, threshold, decay and isolation',()=>{const a=newBody(),b=newBody();assert.equal(stimulate(a,'leftHand','touch',80,1000),null);a.enabled=true;assert.equal(stimulate(a,'leftHand','touch',5,1000)?.perceived,0);const e=stimulate(a,'leftHand','touch',80,1000)!;assert.ok(e.perceived>0);decayBody(a,5000);assert.ok(a.signals.leftHand!.touch!<e.perceived);assert.equal(b.memory.length,0);});
