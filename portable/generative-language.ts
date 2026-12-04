@@ -1,5 +1,5 @@
 export type Fact={word:string;meaning:string;teacher:number;confidence?:number};
-export type Context={id:number;facts:Fact[];history:{from:number;text:string}[];level:number;joy:number;fatigue:number};
+export type Context={body?:{enabled:boolean;signals:Record<string,Partial<Record<string,number>>|undefined>};id:number;facts:Fact[];history:{from:number;text:string}[];level:number;joy:number;fatigue:number};
 type Intent='wish'|'cause'|'compare'|'definition'|'description'|'opinion'|'unknown';
 export function intent(q:string):Intent{
  if(/理想|持ちたい|なりたい|欲しい|ほしい|もし|仮に|だったら/.test(q))return 'wish';
@@ -18,7 +18,7 @@ export function realize(p:Proposition):string{
 }
 export function generate(input:string,c:Context):string|null{
  const q=input.normalize('NFKC').replace(/@NPC\d{3}/gi,'').trim(),i=intent(q);
- if(/どう感じ|何を感じ|感覚|痛い|冷たい|温かい/.test(q)&&/指|身体|触|皮膚|催眠|体温/.test(q))return '今は身体や感覚器官がないから、実際の感覚としては感じられないよ。想像上の設定と、実際に経験したことは区別したいな。';
+ if(/どう感じ|何を感じ|感覚|痛い|冷たい|温かい/.test(q)&&/指|身体|触|皮膚|催眠|体温/.test(q)){if(!c.body?.enabled)return '仮想身体は無効だよ。';const active=Object.values(c.body.signals).some(v=>Object.values(v??{}).some(n=>typeof n==='number'&&n>=0.1));return active?'仮想身体は有効で、計算済みの感覚信号があるよ。今の感覚は？と聞くと現在値を確認できるよ。':'仮想身体は有効だけど、現在の感覚信号はほぼゼロだよ。文章上の設定だけでは感覚信号は発生しないよ。';}
  const previous=c.history.filter(t=>t.from===c.id).slice(-1)[0]?.text??'';
  const inherited=/それ|その|そう/.test(q)&&body.test(previous);
  const ps:Proposition[]=[];
