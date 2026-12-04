@@ -20,3 +20,12 @@ test('individual states remain separate',()=>{
  assert.equal(hasConsent(b,'bodySimulation'),false);
  assert.deepEqual(JSON.parse(JSON.stringify(a)),a);
 });
+
+import {consentFor,type Actor} from './chat-policy.ts';
+test('legacy actor defaults to no consent and persists independently',()=>{
+ const a:Actor={action:'idle',mined:0,auto:false,items:{}},b:Actor={...a};
+ assert.equal(hasConsent(consentFor(a),'bodySimulation'),false);
+ recordConsent(consentFor(a),'bodySimulation','granted',{source:'independentDecision',suggestionActive:false});
+ assert.equal(hasConsent(consentFor(b),'bodySimulation'),false);
+ assert.equal(hasConsent(consentFor(JSON.parse(JSON.stringify(a))),'bodySimulation'),true);
+});
