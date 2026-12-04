@@ -24,3 +24,12 @@ export function sensorCommand(b:Body,input:string):SensoryEvent|null{
  const senses:Record<string,Sense>={'触覚':'touch','温覚':'warmth','冷覚':'cold'};
  return stimulate(b,p[m[1]],senses[m[2]],50,1000);
 }
+
+export function interpretTouch(b:Body,input:string):{event:SensoryEvent;prediction:boolean}|null{
+ if(!b.enabled)return null;
+ const q=input.normalize('NFKC').replace(/@NPC\d{3}/gi,'').trim();
+ const m=q.match(/^(左手|右手|左足|右足)に(触れる|触れたらどう感じる|触ったらどう感じる)[。?？]?$/);if(!m)return null;
+ const p:Record<string,Part>={'左手':'leftHand','右手':'rightHand','左足':'leftFoot','右足':'rightFoot'};
+ const prediction=m[2]!=='触れる';const target=prediction?{...b,signals:Object.fromEntries(Object.entries(b.signals).map(([k,v])=>[k,{...v}])),memory:[]}:b;
+ const event=stimulate(target,p[m[1]],'touch',50,1000);return event?{event,prediction}:null;
+}
