@@ -16,3 +16,11 @@ export function interact(state:Motivation,other:number,outcome:'positive'|'negat
  const next={trust:clamp(r.trust+delta),affinity:clamp(r.affinity+delta),interactions:Math.min(Number.MAX_SAFE_INTEGER,r.interactions+1),lastAt:at};
  state.relationships[other]=next;return next;
 }
+
+export type SensorySnapshot={enabled:boolean;signals:Record<string,Partial<Record<'cold'|'warmth'|'pain',number>>|undefined>};
+export function embodiedGoal(m:Mood,previous:Goal|null,body?:SensorySnapshot):Goal{
+ if(!body?.enabled)return chooseGoal(m,previous);
+ const signals=Object.values(body.signals);const peak=(key:'cold'|'warmth'|'pain')=>Math.max(0,...signals.map(s=>clamp(s?.[key]??0)));
+ if(peak('pain')>=40||peak('cold')>=60||peak('warmth')>=60)return 'safety';
+ return chooseGoal(m,previous);
+}
