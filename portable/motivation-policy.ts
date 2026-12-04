@@ -24,3 +24,8 @@ export function embodiedGoal(m:Mood,previous:Goal|null,body?:SensorySnapshot):Go
  if(peak('pain')>=40||peak('cold')>=60||peak('warmth')>=60)return 'safety';
  return chooseGoal(m,previous);
 }
+
+export type GoalAction={kind:'rest'|'pause'|'observe'|'plan';fatigueDelta:number;description:string};
+export function planGoalAction(goal:Goal):GoalAction{
+ switch(goal){case 'rest':return {kind:'rest',fatigueDelta:-3,description:'仮想休息'};case 'safety':return {kind:'pause',fatigueDelta:0,description:'安全確認のため活動を中断'};case 'learn':return {kind:'observe',fatigueDelta:0,description:'学習対象を確認'};default:return {kind:'plan',fatigueDelta:0,description:goal==='socialize'?'交流を計画':'探索を計画'};}
+}
