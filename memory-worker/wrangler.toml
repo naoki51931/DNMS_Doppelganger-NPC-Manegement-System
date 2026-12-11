@@ -1,0 +1,11 @@
+name = "dnms-memory"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+[triggers]
+crons = ["0 15 * * *"]
+[vars]
+GITHUB_REPO = "naoki51931/DNMS_Doppelganger-NPC-Manegement-System"
+[[d1_databases]]
+binding = "DB"
+database_name = "dnms-memory"
+database_id = "REPLACE_WITH_D1_ID"
