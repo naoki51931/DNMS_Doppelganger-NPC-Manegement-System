@@ -16,8 +16,13 @@ async function googleRoute(req,env,path,send){
  const response=await fetch('https://oauth2.googleapis.com/tokeninfo?id_token='+encodeURIComponent(body.credential));
  if(!response.ok)return send({error:'Google authentication failed'},401);
  const p=await response.json();if(p.aud!==env.GOOGLE_CLIENT_ID||!['accounts.google.com','https://accounts.google.com'].includes(p.iss)||Number(p.exp)*1000<=Date.now()||!p.sub||p.email_verified!=='true'&&p.email_verified!==true)return send({error:'invalid Google identity'},401);
- const id=await hash('google:'+p.sub);const token='g_'+crypto.randomUUID()+crypto.randomUUID();const expires=Date.now()+86400000*7;
- await env.DB.batch([env.DB.prepare('INSERT OR IGNORE INTO users VALUES (?,?)').bind(id,Date.now()),env.DB.prepare('INSERT INTO sessions VALUES (?,?,?)').bind(await hash(token),id,expires)]);
+ const id=await hash('google:'+p.sub);
+ if(!env.GOOGLE_SESSION_KEY||env.GOOGLE_SESSION_KEY.length<32)return send({error:'Google session key not configured'},503);
+ const signingKey=await crypto.subtle.importKey('raw',enc.encode(env.GOOGLE_SESSION_KEY),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ const signature=new Uint8Array(await crypto.subtle.sign('HMAC',signingKey,enc.encode('dnms-google-session-v1:'+id)));
+ const token='g_'+Array.from(signature,b=>b.toString(16).padStart(2,'0')).join('');
+ const expires=Date.now()+86400000*7;
+ await env.DB.batch([env.DB.prepare('INSERT OR IGNORE INTO users VALUES (?,?)').bind(id,Date.now()),env.DB.prepare('INSERT INTO sessions VALUES (?,?,?) ON CONFLICT(hash) DO UPDATE SET expires=excluded.expires WHERE sessions.user_id=excluded.user_id').bind(await hash(token),id,expires)]);
  return send({token,expires,userId:id});
  }
  if(!bearer.startsWith('g_'))return send({error:'auth'},401);
